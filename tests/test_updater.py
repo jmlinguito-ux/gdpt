@@ -128,13 +128,23 @@ class UpdateServiceTests(unittest.TestCase):
         fake_module = SimpleNamespace(UpdateManager=Manager, HttpSource=Source)
         with mock.patch("updater.load_update_config", return_value={
             "version": "1.0.1", "source": "http", "url": feed
-        }), mock.patch.dict(sys.modules, {"velopack": fake_module}):
+        }), mock.patch.dict(sys.modules, {"velopack": fake_module}), \
+                mock.patch("updater.sys.platform", "win32"):
             service = UpdateService(lambda _state: None)
 
         self.assertEqual(len(seen), 1)
         self.assertIsInstance(seen[0], Source)
         self.assertEqual(seen[0].url, feed)
         self.assertEqual(service.state()["currentVersion"], "1.0.1")
+
+    def test_mac_build_skips_velopack_and_points_to_dmg(self):
+        with mock.patch("updater.load_update_config", return_value={
+            "version": "1.0.1", "source": "http", "url": "https://example.com/feed/"
+        }), mock.patch("updater.sys.platform", "darwin"):
+            service = UpdateService(lambda _state: None)
+        state = service.check(True)
+        self.assertEqual(state["status"], "disabled")
+        self.assertIn(".dmg", state["message"])
 
 
 if __name__ == "__main__":
