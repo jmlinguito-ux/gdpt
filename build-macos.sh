@@ -36,5 +36,10 @@ mkdir -p Releases build/dmg
 rm -rf build/dmg/*; cp -R "$APP" build/dmg/; ln -s /Applications build/dmg/Applications
 DMG="Releases/GroundDataProcessingTool-$VERSION-mac-$ARCH.dmg"
 rm -f "$DMG"
-hdiutil create -volname "Ground Data Processing Tool" -srcfolder build/dmg -ov -format UDZO "$DMG"
+# hdiutil sometimes fails with "Resource busy" on CI runners; retry a few times.
+for attempt in 1 2 3 4 5; do
+  if hdiutil create -volname "Ground Data Processing Tool" -srcfolder build/dmg -ov -format UDZO "$DMG"; then break; fi
+  [ "$attempt" = 5 ] && exit 1
+  echo "hdiutil failed (attempt $attempt); retrying..."; sleep $((attempt*5))
+done
 echo "Built $DMG"
