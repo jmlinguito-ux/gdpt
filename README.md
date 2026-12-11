@@ -274,3 +274,17 @@ py productivity_tool.py --input rows.xlsx --reference reference.xlsx --output ou
 - Only `.csv` and `.xlsx` are supported — save legacy `.xls` as `.xlsx` first.
 - Date and string-comparison quirks in `WORK WEEK` / `NEGO DISTINCTION` are
   reproduced exactly for output parity with the original.
+
+## Mac version
+
+Run the **Release Mac app** workflow (Actions tab) with the same version number as the Windows release.
+It attaches two disk images to that release:
+
+- `GroundDataProcessingTool-<version>-mac-arm64.dmg` for Apple Silicon Macs (M1 and later)
+- `GroundDataProcessingTool-<version>-mac-x86_64.dmg` for Intel Macs
+
+Open the .dmg and drag the app into Applications. The app is not notarized by Apple, so the first launch is blocked.
+Either right-click the app, choose Open, then Open again, or allow it under System Settings ▸ Privacy & Security ▸ Open Anyway.
+Settings and the Microsoft sign-in are kept in `~/Library/Application Support/GroundDataProcessingTool`.
+The Mac app does not update itself: install a newer .dmg over the old one.
+To build locally on a Mac: `pip install -r requirements-build.txt pyobjc-framework-WebKit` then `./build-macos.sh <version>`.

@@ -1,0 +1,63 @@
+name: Release Mac app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v prefix (matches the Windows release, e.g. 1.1.31)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest       # Apple Silicon (M1-M4)
+            arch: arm64
+          - runner: macos-15-intel     # Intel MacBooks
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      DATAVERSE_CONFIG_B64: ${{ secrets.DATAVERSE_CONFIG_B64 }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          grep -v '^velopack' requirements-build.txt > build-reqs-mac.txt
+          python -m pip install -r build-reqs-mac.txt pyobjc-framework-WebKit
+
+      - name: Run tests
+        run: python -m unittest discover -s tests
+
+      - name: Prepare bundled Dataverse defaults
+        run: |
+          test -n "$DATAVERSE_CONFIG_B64" || { echo 'Secret DATAVERSE_CONFIG_B64 is not configured.'; exit 1; }
+          echo "$DATAVERSE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/dataverse_config.json"
+          python -c "import json,sys; c=json.load(open(sys.argv[1])); [c[k] for k in ('environment_url','tenant_id','client_id')]" "$RUNNER_TEMP/dataverse_config.json"
+
+      - name: Build app and dmg
+        run: ./build-macos.sh "$RELEASE_VERSION" "$RUNNER_TEMP/dataverse_config.json"
+
+      - name: Attach to GitHub release
+        run: |
+          TAG="v$RELEASE_VERSION"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Ground Data Processing Tool $RELEASE_VERSION" --notes "Ground Data Processing Tool $RELEASE_VERSION" || sleep 5
+          fi
+          gh release upload "$TAG" Releases/*.dmg --repo "$GITHUB_REPOSITORY" --clobber

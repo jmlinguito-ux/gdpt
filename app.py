@@ -3456,8 +3456,13 @@ def main():
         sys.exit(0)
 
     api = Api()
+    if sys.platform == 'darwin':
+        # MacBook screens are ~1440-1512 points wide; leave room for the menu bar and Dock.
+        size, min_size = (1400, 820), (1200, 720)
+    else:
+        size, min_size = (1400, 860), (1400, 860)
     window = webview.create_window(APP_TITLE, _index_url(), js_api=api,
-                                   width=1400, height=860, min_size=(1400, 860))
+                                   width=size[0], height=size[1], min_size=min_size)
     api._win = window
 
     def _force_exit():
@@ -3466,6 +3471,8 @@ def main():
     window.events.closed += _force_exit
 
     def _hide_titlebar_icon():
+        if sys.platform != 'win32':
+            return
         try:
             if not hasattr(window, 'native') or not window.native:
                 return

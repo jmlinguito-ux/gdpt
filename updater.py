@@ -118,6 +118,12 @@ class UpdateService:
         if not url:
             self._state["message"] = "Update feed is not configured in this build."
             return
+        if sys.platform == "darwin":
+            # The Mac build is a plain .app in a .dmg, not a Velopack install.
+            self._state["message"] = (
+                "On Mac, install new versions from the .dmg on the GitHub Releases page."
+            )
+            return
         try:
             import velopack
             source_type = (self._config.get("source") or "http").strip().lower()

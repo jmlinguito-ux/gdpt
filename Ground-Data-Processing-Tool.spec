@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+import sys
 from PyInstaller.utils.hooks import collect_all
 
 update_config = os.environ.get('GDPT_UPDATE_CONFIG', 'update_config.json')
@@ -13,8 +14,11 @@ binaries = []
 hiddenimports = ['productivity_tool', 'dataverse', 'app_paths', 'updater']
 tmp_ret = collect_all('webview')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
-tmp_ret = collect_all('velopack')
-datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+IS_MAC = sys.platform == 'darwin'
+if not IS_MAC:
+    # The Mac build ships as a plain .app in a .dmg; Velopack is Windows-only here.
+    tmp_ret = collect_all('velopack')
+    datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
 a = Analysis(
@@ -50,7 +54,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='icon.ico',
+    icon='build/icon.icns' if IS_MAC else 'icon.ico',
 )
 
 coll = COLLECT(
@@ -62,3 +66,19 @@ coll = COLLECT(
     upx_exclude=[],
     name='Ground-Data-Processing-Tool',
 )
+
+if IS_MAC:
+    app = BUNDLE(
+        coll,
+        name='Ground Data Processing Tool.app',
+        icon='build/icon.icns',
+        bundle_identifier='com.jmlinguito.gdpt',
+        version=os.environ.get('GDPT_VERSION', '1.0.0'),
+        info_plist={
+            'CFBundleDisplayName': 'Ground Data Processing Tool',
+            'CFBundleShortVersionString': os.environ.get('GDPT_VERSION', '1.0.0'),
+            'NSHighResolutionCapable': True,
+            'LSMinimumSystemVersion': '11.0',
+            'NSRequiresAquaSystemAppearance': False,
+        },
+    )
